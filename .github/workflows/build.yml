@@ -1,0 +1,39 @@
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install --if-present
+      - name: Test
+        shell: bash
+        run: |
+          node --check server.js
+          PORT=3000 node server.js &
+          sleep 2
+          curl -sf http://127.0.0.1:3000/api
+          kill %1 || true
+      - name: Package
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp server.js package.json Dockerfile dist/
+          tar -czf ip-lookup-${{ matrix.os }}.tar.gz -C dist .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ip-lookup-${{ matrix.os }}
+          path: ip-lookup-${{ matrix.os }}.tar.gz
